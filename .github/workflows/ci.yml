@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12", "3.14"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run tests
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: python -m pytest tests
+
+      - name: Compile package
+        run: python -m compileall -q src
+
+  plugin-validation:
+    name: Plugin validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate plugin metadata
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path(".")
+          manifest = root / ".codex-plugin" / "plugin.json"
+          mcp = root / ".mcp.json"
+          skill = root / "skills" / "oracle-codex-memory" / "SKILL.md"
+
+          for path in (manifest, mcp, skill):
+              if not path.exists():
+                  raise SystemExit(f"missing required plugin file: {path}")
+
+          plugin = json.loads(manifest.read_text(encoding="utf-8"))
+          if plugin["name"] != "oracle-codex-memory":
+              raise SystemExit("unexpected plugin name")
+          if plugin.get("mcpServers") != "./.mcp.json":
+              raise SystemExit("plugin manifest must point at .mcp.json")
+
+          mcp_config = json.loads(mcp.read_text(encoding="utf-8"))
+          if "oracle-codex-memory" not in mcp_config.get("mcpServers", {}):
+              raise SystemExit("missing oracle-codex-memory MCP server")
+          PY
