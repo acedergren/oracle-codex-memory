@@ -42,3 +42,6 @@ class InMemoryCompanionRepository:
 
     def audit(self, event: Any) -> None:
         self.audits.append(event)
+
+    def health(self) -> dict[str, Any]:
+        return {"ok": True, "schema": "in-memory"}

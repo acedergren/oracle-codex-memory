@@ -25,6 +25,11 @@ class SchemaPolicyName(str, Enum):
     RECREATE = "RECREATE"
 
 
+class MemoryBackend(str, Enum):
+    IN_MEMORY = "in-memory"
+    ORACLE = "oracle"
+
+
 PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9_]*_$")
 
 
@@ -33,6 +38,7 @@ class OcmConfig:
     db_user: str | None
     db_password: str | None
     db_dsn: str | None
+    backend: MemoryBackend
     user_id: str
     agent_id: str
     table_prefix: str
@@ -67,11 +73,16 @@ def load_config(env: Mapping[str, str] | None = None) -> OcmConfig:
     agent_memory_prefix = values.get("OCM_AGENT_MEMORY_PREFIX", "OAM_")
     _validate_prefix(table_prefix, "OCM_TABLE_PREFIX")
     _validate_prefix(agent_memory_prefix, "OCM_AGENT_MEMORY_PREFIX")
+    db_user = _blank_to_none(values.get("OCM_DB_USER"))
+    db_password = _blank_to_none(values.get("OCM_DB_PASSWORD"))
+    db_dsn = _blank_to_none(values.get("OCM_DB_DSN"))
+    backend = _backend(values, db_user=db_user, db_password=db_password, db_dsn=db_dsn)
 
     return OcmConfig(
-        db_user=_blank_to_none(values.get("OCM_DB_USER")),
-        db_password=_blank_to_none(values.get("OCM_DB_PASSWORD")),
-        db_dsn=_blank_to_none(values.get("OCM_DB_DSN")),
+        db_user=db_user,
+        db_password=db_password,
+        db_dsn=db_dsn,
+        backend=backend,
         user_id=user_id,
         agent_id=values.get("OCM_AGENT_ID", "codex"),
         table_prefix=table_prefix,
@@ -131,6 +142,37 @@ def _enum(value: str, enum_type: type[Enum], name: str):
             return candidate
     allowed = ", ".join(candidate.value for candidate in enum_type)
     raise ConfigError(f"{name} must be one of: {allowed}")
+
+
+def _backend(
+    values: Mapping[str, str],
+    *,
+    db_user: str | None,
+    db_password: str | None,
+    db_dsn: str | None,
+) -> MemoryBackend:
+    configured = _blank_to_none(values.get("OCM_BACKEND"))
+    if configured is not None:
+        backend = _enum(configured, MemoryBackend, "OCM_BACKEND")
+    else:
+        backend = (
+            MemoryBackend.ORACLE
+            if db_user is not None and db_password is not None and db_dsn is not None
+            else MemoryBackend.IN_MEMORY
+        )
+    if backend is MemoryBackend.ORACLE:
+        missing = [
+            name
+            for name, value in [
+                ("OCM_DB_USER", db_user),
+                ("OCM_DB_PASSWORD", db_password),
+                ("OCM_DB_DSN", db_dsn),
+            ]
+            if value is None
+        ]
+        if missing:
+            raise ConfigError(f"{', '.join(missing)} required for OCM_BACKEND=oracle")
+    return backend
 
 
 def _validate_prefix(prefix: str, name: str) -> None:
