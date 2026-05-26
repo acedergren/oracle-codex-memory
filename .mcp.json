@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "oracle-codex-memory": {
+      "command": "python3",
+      "args": ["-m", "oracle_codex_memory.mcp_server"],
+      "env": {
+        "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}/src",
+        "OCM_DB_USER": "${OCM_DB_USER}",
+        "OCM_DB_PASSWORD": "${OCM_DB_PASSWORD}",
+        "OCM_DB_DSN": "${OCM_DB_DSN}",
+        "OCM_TABLE_PREFIX": "${OCM_TABLE_PREFIX}",
+        "OCM_AGENT_MEMORY_PREFIX": "${OCM_AGENT_MEMORY_PREFIX}",
+        "OCM_USER_ID": "${OCM_USER_ID}",
+        "OCM_AGENT_ID": "${OCM_AGENT_ID}",
+        "OCM_LLM_MODEL": "${OCM_LLM_MODEL}",
+        "OCM_LLM_API_BASE": "${OCM_LLM_API_BASE}",
+        "OCM_LLM_API_KEY": "${OCM_LLM_API_KEY}",
+        "OCM_LLM_API_TYPE": "${OCM_LLM_API_TYPE}",
+        "OCM_EMBEDDING_MODEL": "${OCM_EMBEDDING_MODEL}",
+        "OCM_EMBEDDING_API_BASE": "${OCM_EMBEDDING_API_BASE}",
+        "OCM_EMBEDDING_API_KEY": "${OCM_EMBEDDING_API_KEY}"
+      }
+    }
+  }
+}

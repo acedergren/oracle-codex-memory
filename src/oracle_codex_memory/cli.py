@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -10,7 +11,7 @@ from oracle_codex_memory.config import ConfigError, RuntimeMode, load_config
 from oracle_codex_memory.mcp_server import main as run_mcp_server
 from oracle_codex_memory.migrations import companion_schema_sql
 from oracle_codex_memory.registry import build_default_registry
-from oracle_codex_memory.use_cases import SeedMemoryPackRequest
+from oracle_codex_memory.use_cases import ListMemoryCapturesRequest, SeedMemoryPackRequest
 
 
 app = typer.Typer(help="Oracle Codex Memory control plane.")
@@ -19,7 +20,10 @@ app = typer.Typer(help="Oracle Codex Memory control plane.")
 @app.command("init-db")
 def init_db() -> None:
     """Print bootstrap SQL for the OCM companion schema."""
-    config = load_config({"OCM_USER_ID": "bootstrap", "OCM_RUNTIME_MODE": RuntimeMode.ADMIN.value})
+    env = dict(os.environ)
+    env.setdefault("OCM_USER_ID", "bootstrap")
+    env["OCM_RUNTIME_MODE"] = RuntimeMode.ADMIN.value
+    config = load_config(env)
     typer.echo("\n;\n".join(companion_schema_sql(table_prefix=config.table_prefix)) + ";")
 
 
@@ -51,7 +55,8 @@ def health() -> None:
         registry = build_default_registry(load_config())
         typer.echo(json.dumps(registry.memory_health_check(), indent=2))
     except ConfigError as exc:
-        raise typer.Exit(str(exc))
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2)
 
 
 @app.command("mcp")
@@ -67,7 +72,7 @@ def inspect(
 ) -> None:
     """Inspect locally available capture metadata."""
     registry = build_default_registry(load_config())
-    result = registry.list_memory_captures({"thread_id": thread_id, "kind": kind})
+    result = registry.list_memory_captures(ListMemoryCapturesRequest(thread_id=thread_id, kind=kind))
     typer.echo(json.dumps(result, indent=2))
 
 

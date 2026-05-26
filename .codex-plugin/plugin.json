@@ -1,0 +1,26 @@
+{
+  "name": "oracle-codex-memory",
+  "version": "0.1.0",
+  "description": "Codex plugin and FastMCP sidecar for Oracle Agent Memory.",
+  "author": {
+    "name": "CloudNow"
+  },
+  "license": "Apache-2.0 OR UPL-1.0",
+  "keywords": ["oracle", "agent-memory", "mcp", "codex"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Oracle Codex Memory",
+    "shortDescription": "Curated Codex memory on Oracle Agent Memory.",
+    "longDescription": "Adds a Python FastMCP sidecar, seed packs, compact tool-output references, and scoped curated memory workflows backed by Oracle Agent Memory.",
+    "developerName": "CloudNow",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Write"],
+    "defaultPrompt": [
+      "Recall context for this repo.",
+      "Remember this architecture decision.",
+      "Record this command result."
+    ],
+    "brandColor": "#2456A6"
+  }
+}

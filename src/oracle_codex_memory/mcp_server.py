@@ -104,6 +104,10 @@ def main() -> None:
     create_mcp_server().run()
 
 
+if __name__ == "__main__":
+    main()
+
+
 def _call(use_cases: Any, method_name: str, request_type: type, payload: dict[str, Any]) -> dict[str, Any]:
     request = payload if isinstance(payload, request_type) else request_type(**(payload or {}))
     result = getattr(use_cases, method_name)(request)

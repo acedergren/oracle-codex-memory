@@ -1,0 +1,4 @@
+{"id":"ocm-v1-curated-writes","kind":"decision","text":"Oracle Codex Memory v1 stores curated memory writes only; automatic memory extraction is disabled by default.","metadata":{"source":"architecture","tags":["v1","security"]}}
+{"id":"ocm-v1-fixed-scope","kind":"convention","text":"Every memory read and write uses server-configured user_id, agent_id=codex, and the active workspace/session thread_id.","metadata":{"source":"architecture","tags":["scope"]}}
+{"id":"ocm-v1-compact-tool-output","kind":"command_fix","text":"Long command and tool output should be stored as compact redacted references with a source hash; raw logs require explicit opt-in.","metadata":{"source":"architecture","tags":["redaction","logs"]}}
+{"id":"ocm-local-oracle-free","kind":"repo_fact","text":"The local Oracle Agent Memory development profile uses Oracle AI Database Free Lite with the FREEPDB1 pluggable database.","metadata":{"source":"oracle-docs","tags":["local-db"]}}

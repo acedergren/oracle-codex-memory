@@ -73,3 +73,14 @@ def test_cli_declares_required_commands() -> None:
     assert result.exit_code == 0
     for command in ["init-db", "migrate", "seed", "health", "mcp", "inspect"]:
         assert command in result.output
+
+
+def test_cli_inspect_runs_with_configured_user_scope() -> None:
+    from typer.testing import CliRunner
+
+    from oracle_codex_memory.cli import app
+
+    result = CliRunner().invoke(app, ["inspect"], env={"OCM_USER_ID": "alice"})
+
+    assert result.exit_code == 0
+    assert '"captures": []' in result.output
