@@ -61,13 +61,15 @@ class OracleAgentMemoryAdapter:
         return {"ok": True, "backend": "oracle-agent-memory"}
 
     def remember(self, *, scope: Any, text: str, kind: str, metadata: dict[str, Any]) -> str:
-        thread = self.agent_memory.get_or_create_thread(
+        memory_id = self.agent_memory.add_memory(
+            text,
             user_id=scope.user_id,
-            thread_id=scope.thread_id,
             agent_id=scope.agent_id,
+            thread_id=scope.thread_id,
+            record_type=kind,
+            metadata={"kind": kind, **metadata},
         )
-        memory = thread.add_memory(text, metadata={"kind": kind, **metadata})
-        return str(getattr(memory, "id", memory))
+        return str(memory_id)
 
     def search(
         self,
@@ -77,29 +79,42 @@ class OracleAgentMemoryAdapter:
         kinds: list[str] | None,
         max_results: int,
     ) -> list[dict[str, Any]]:
-        thread = self.agent_memory.get_or_create_thread(
-            user_id=scope.user_id,
-            thread_id=scope.thread_id,
-            agent_id=scope.agent_id,
-        )
-        results = thread.search_memory(
-            query,
-            limit=max_results,
-            metadata_filter={"kind": {"$in": kinds}} if kinds else None,
-        )
+        kwargs: dict[str, Any] = {
+            "user_id": scope.user_id,
+            "agent_id": scope.agent_id,
+            "thread_id": scope.thread_id,
+            "exact_user_match": True,
+            "exact_agent_match": True,
+            "exact_thread_match": True,
+            "max_results": max_results,
+        }
+        if kinds:
+            kwargs["record_types"] = kinds
+        results = self.agent_memory.search(query, **kwargs)
         return [
             {
-                "memory_id": str(getattr(result, "id", "")),
-                "text": getattr(result, "text", str(result)),
-                "score": getattr(result, "score", None),
-                "metadata": getattr(result, "metadata", {}),
+                "memory_id": str(_first_attr(result, "memory_id", "id", default="")),
+                "text": str(_first_attr(result, "content", "text", default=result)),
+                "score": _first_attr(result, "score", default=None),
+                "metadata": _first_attr(result, "metadata", default={}),
             }
             for result in results
         ]
 
     def delete(self, *, memory_id: str) -> None:
-        self.agent_memory.delete(memory_id)
+        self.agent_memory.delete_memory(memory_id)
+
+
+def _first_attr(value: Any, *names: str, default: Any) -> Any:
+    for name in names:
+        if hasattr(value, name):
+            return getattr(value, name)
+    if isinstance(value, dict):
+        for name in names:
+            if name in value:
+                return value[name]
+    return default
 
 
 def _schema_policy_name(policy: SchemaPolicyName) -> str:
-    return policy.value
+    return policy.name
