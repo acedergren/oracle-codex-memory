@@ -7,9 +7,9 @@ from typing import Optional
 
 import typer
 
-from oracle_codex_memory.config import ConfigError, RuntimeMode, load_config
+from oracle_codex_memory.config import ConfigError, OcmConfig, RuntimeMode, SchemaPolicyName, load_config
 from oracle_codex_memory.mcp_server import main as run_mcp_server
-from oracle_codex_memory.migrations import companion_schema_sql
+from oracle_codex_memory.migrations import MigrationRunner, companion_schema_sql, drop_schema_sql
 from oracle_codex_memory.registry import build_default_registry
 from oracle_codex_memory.use_cases import ListMemoryCapturesRequest, SeedMemoryPackRequest
 
@@ -18,20 +18,48 @@ app = typer.Typer(help="Oracle Codex Memory control plane.")
 
 
 @app.command("init-db")
-def init_db() -> None:
-    """Print bootstrap SQL for the OCM companion schema."""
+def init_db(apply: bool = typer.Option(False, "--apply")) -> None:
+    """Print or apply bootstrap SQL for the OCM companion schema."""
     env = dict(os.environ)
     env.setdefault("OCM_USER_ID", "bootstrap")
     env["OCM_RUNTIME_MODE"] = RuntimeMode.ADMIN.value
     config = load_config(env)
-    typer.echo("\n;\n".join(companion_schema_sql(table_prefix=config.table_prefix)) + ";")
+    statements = companion_schema_sql(table_prefix=config.table_prefix)
+    if not apply:
+        typer.echo("\n;\n".join(statements) + ";")
+        return
+    _apply_statements(config, statements)
+    typer.echo(f"Applied {len(statements)} companion schema statements.")
 
 
 @app.command("migrate")
 def migrate() -> None:
-    """Print migration SQL; execution is handled by deployment profiles."""
+    """Apply OCM companion schema migrations."""
     config = load_config()
-    typer.echo("\n;\n".join(companion_schema_sql(table_prefix=config.table_prefix)) + ";")
+    if config.runtime_mode is not RuntimeMode.ADMIN:
+        typer.echo("migrate requires OCM_RUNTIME_MODE=admin", err=True)
+        raise typer.Exit(2)
+    statements = companion_schema_sql(table_prefix=config.table_prefix)
+    _apply_statements(config, statements)
+    typer.echo(f"Applied {len(statements)} companion schema statements.")
+
+
+@app.command("reset-dev-db")
+def reset_dev_db() -> None:
+    """Drop and recreate the OCM companion schema for local development only."""
+    config = load_config()
+    if (
+        config.runtime_mode is not RuntimeMode.DEV
+        or config.schema_policy is not SchemaPolicyName.RECREATE
+    ):
+        typer.echo(
+            "reset-dev-db requires OCM_RUNTIME_MODE=dev and OCM_SCHEMA_POLICY=RECREATE",
+            err=True,
+        )
+        raise typer.Exit(2)
+    _apply_statements(config, drop_schema_sql(table_prefix=config.table_prefix))
+    _apply_statements(config, companion_schema_sql(table_prefix=config.table_prefix))
+    typer.echo("Reset local dev schema.")
 
 
 @app.command("seed")
@@ -74,6 +102,27 @@ def inspect(
     registry = build_default_registry(load_config())
     result = registry.list_memory_captures(ListMemoryCapturesRequest(thread_id=thread_id, kind=kind))
     typer.echo(json.dumps(result, indent=2))
+
+
+def open_oracle_connection(config: OcmConfig):
+    if not (config.db_user and config.db_password and config.db_dsn):
+        raise ConfigError("OCM_DB_USER, OCM_DB_PASSWORD, and OCM_DB_DSN are required")
+    import oracledb
+
+    return oracledb.connect(
+        user=config.db_user,
+        password=config.db_password,
+        dsn=config.db_dsn,
+    )
+
+
+def _apply_statements(config: OcmConfig, statements: list[str]) -> None:
+    try:
+        connection = open_oracle_connection(config)
+        MigrationRunner(connection).apply(statements)
+    except ConfigError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2)
 
 
 if __name__ == "__main__":
