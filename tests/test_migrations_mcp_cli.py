@@ -63,6 +63,24 @@ def test_mcp_remember_decision_handler_returns_json_dict() -> None:
     assert result == {"capture_id": "cap-1", "agent_memory_id": "am-1"}
 
 
+def test_mcp_handler_returns_clear_invalid_request_without_payload_secret() -> None:
+    from oracle_codex_memory.mcp_server import build_tool_handlers
+
+    class Registry:
+        def remember_decision(self, payload):
+            raise AssertionError("handler should not call use case with invalid payload")
+
+    handlers = build_tool_handlers(use_cases=Registry())
+
+    result = handlers["remember_decision"](
+        {"thread_id": "thread-1", "api_key": "sk-do-not-leak"}
+    )
+
+    assert result["error"]["code"] == "invalid_request"
+    assert "decision" in result["error"]["message"]
+    assert "sk-do-not-leak" not in str(result)
+
+
 def test_cli_declares_required_commands() -> None:
     from typer.testing import CliRunner
 

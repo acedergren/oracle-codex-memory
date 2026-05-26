@@ -195,3 +195,29 @@ def test_seed_pack_dry_run_and_checksum_idempotency(tmp_path: Path) -> None:
     assert first_run.written == 2
     assert second_run.skipped is True
     assert second_run.written == 0
+
+
+def test_delete_memory_capture_audits_deleted_capture() -> None:
+    from oracle_codex_memory.models import MemoryCapture, MemoryScope
+    from oracle_codex_memory.use_cases import DeleteMemoryCapture, DeleteMemoryCaptureRequest
+
+    memory = FakeMemory()
+    repo = FakeRepository()
+    repo.save_capture(
+        MemoryCapture(
+            capture_id="cap-1",
+            scope=MemoryScope(user_id="alice", agent_id="codex", thread_id="thread-1"),
+            kind="decision",
+            text="Use curated writes only.",
+            agent_memory_id="am-1",
+        )
+    )
+
+    result = DeleteMemoryCapture(memory=memory, repository=repo).run(
+        DeleteMemoryCaptureRequest(capture_id="cap-1")
+    )
+
+    assert result == {"deleted": True, "capture_id": "cap-1"}
+    assert repo.audits[-1].event_type == "delete_memory_capture"
+    assert repo.audits[-1].scope.thread_id == "thread-1"
+    assert repo.audits[-1].metadata == {"capture_id": "cap-1", "agent_memory_id": "am-1"}

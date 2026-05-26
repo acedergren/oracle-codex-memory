@@ -307,6 +307,17 @@ class DeleteMemoryCapture:
         capture = self.repository.delete_capture(capture_id=request.capture_id)
         if capture and capture.agent_memory_id:
             self.memory.delete(memory_id=capture.agent_memory_id)
+        if capture:
+            self.repository.audit(
+                AuditEvent(
+                    event_type="delete_memory_capture",
+                    scope=capture.scope,
+                    metadata={
+                        "capture_id": capture.capture_id,
+                        "agent_memory_id": capture.agent_memory_id,
+                    },
+                )
+            )
         return {"deleted": capture is not None, "capture_id": request.capture_id}
 
 

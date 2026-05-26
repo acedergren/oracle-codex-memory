@@ -105,7 +105,15 @@ def main() -> None:
 
 
 def _call(use_cases: Any, method_name: str, request_type: type, payload: dict[str, Any]) -> dict[str, Any]:
-    request = payload if isinstance(payload, request_type) else request_type(**(payload or {}))
+    try:
+        request = payload if isinstance(payload, request_type) else request_type(**(payload or {}))
+    except Exception as exc:
+        return {
+            "error": {
+                "code": "invalid_request",
+                "message": _safe_validation_message(exc),
+            }
+        }
     result = getattr(use_cases, method_name)(request)
     return _dump(result)
 
@@ -118,6 +126,15 @@ def _dump(result: Any) -> dict[str, Any]:
     if hasattr(result, "__dict__"):
         return dict(result.__dict__)
     return {"result": result}
+
+
+def _safe_validation_message(exc: Exception) -> str:
+    message = str(exc).splitlines()[0] if str(exc) else exc.__class__.__name__
+    secret_words = ("api_key", "password", "token", "secret", "authorization")
+    for word in secret_words:
+        if word in message.lower():
+            return "Invalid request payload"
+    return message
 
 
 if __name__ == "__main__":
