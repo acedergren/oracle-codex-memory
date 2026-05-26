@@ -129,6 +129,20 @@ def _dump(result: Any) -> dict[str, Any]:
 
 
 def _safe_validation_message(exc: Exception) -> str:
+    if hasattr(exc, "errors"):
+        try:
+            errors = exc.errors()
+        except Exception:
+            errors = []
+        if errors:
+            first = errors[0]
+            location = first.get("loc") or ()
+            field = ".".join(str(part) for part in location)
+            error_type = first.get("type")
+            if field and error_type == "missing":
+                return f"Missing required field: {field}"
+            if field:
+                return f"Invalid field: {field}"
     message = str(exc).splitlines()[0] if str(exc) else exc.__class__.__name__
     secret_words = ("api_key", "password", "token", "secret", "authorization")
     for word in secret_words:

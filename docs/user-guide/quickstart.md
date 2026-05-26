@@ -57,9 +57,21 @@ export OCM_EMBEDDING_API_KEY='<secret>'
 ```bash
 export OCM_RUNTIME_MODE='admin'
 export OCM_SCHEMA_POLICY='CREATE_IF_NECESSARY'
-oracle-codex-memory init-db --apply
-oracle-codex-memory migrate
+```
 
+First local install:
+
+```bash
+oracle-codex-memory init-db --apply
+```
+
+Future schema upgrades use the same admin profile:
+
+```bash
+oracle-codex-memory migrate
+```
+
+```bash
 export OCM_RUNTIME_MODE='runtime'
 export OCM_SCHEMA_POLICY='REQUIRE_EXISTING'
 oracle-codex-memory health

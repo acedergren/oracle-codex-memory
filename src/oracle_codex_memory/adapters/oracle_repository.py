@@ -234,6 +234,19 @@ INSERT INTO {self.table_prefix}AUDIT_EVENT (
             commit=True,
         )
 
+    def health(self) -> dict[str, Any]:
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute(f"SELECT 1 FROM {self.table_prefix}WORKSPACE WHERE 1 = 0", {})
+            return {"ok": True, "db_connectivity": "ok", "schema": "available"}
+        except Exception as exc:
+            return {
+                "ok": False,
+                "db_connectivity": "error",
+                "schema": "unavailable",
+                "error_type": exc.__class__.__name__,
+            }
+
     def _get_capture(self, capture_id: str) -> MemoryCapture | None:
         sql = f"""
 SELECT

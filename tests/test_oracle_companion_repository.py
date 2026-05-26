@@ -229,3 +229,17 @@ def test_audit_serializes_scope_and_metadata() -> None:
     assert binds["agent_id"] == "codex"
     assert binds["thread_id"] == "thread-1"
     assert binds["metadata_json"] == '{"capture_id":"cap-1"}'
+
+
+def test_health_checks_companion_schema_without_leaking_connection_details() -> None:
+    from oracle_codex_memory.adapters.oracle_repository import OracleCompanionRepository
+
+    connection = FakeConnection()
+    repository = OracleCompanionRepository(connection=connection)
+
+    health = repository.health()
+
+    assert health == {"ok": True, "db_connectivity": "ok", "schema": "available"}
+    sql, binds = connection.cursor_instance.executions[0]
+    assert "SELECT 1 FROM OCM_WORKSPACE WHERE 1 = 0" in sql
+    assert binds == {}
